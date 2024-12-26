@@ -1,7 +1,25 @@
 namespace Home_ERP_Console;
-
+using Microsoft.Data.Sqlite;
+using System.IO;
+using System.Collections.Generic;
+using System.Text;
+/*
+TODO: Finish building db schema
+    Finish user set up process
+    generate config file
+    start building 
+ */
 public class ConfigurationSetUp
 {
+    private const string BASE_PATH = @"C:\HomeERP\data";
+    private readonly string _dbPath;
+    private readonly string _connectionString;
+
+    public ConfigurationSetUp()
+    {
+        _dbPath = Path.Combine(BASE_PATH, "database.db");
+        _connectionString = $"Data Source={_dbPath}";
+    }
     public void ConfigSetup()
     {
         bool exitWhile = false;
@@ -37,12 +55,103 @@ public class ConfigurationSetUp
 
     public void ConfigLocal()
     {
-        //make bin folders (if they don't exist)
-        //make data folder if it doesn't exist
+        DirectoryInfo diBin = new DirectoryInfo(@"C:\HomeErp\bin");
+        DirectoryInfo diData = new DirectoryInfo(@"C:\HomeErp\data");
+        try
+        {
+            if (!diBin.Exists)
+            {
+                diBin.Create();
+            }
+            if (!diData.Exists)
+            {
+                diData.Create();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("HomeErp folder does not exist, creating...");
+            DirectoryInfo diHome = new DirectoryInfo(@"C:\HomeErp");
+            diHome.Create();
+            if (!diBin.Exists)
+            {
+                diBin.Create();
+            }
+            if (!diData.Exists)
+            {
+                diData.Create();
+            }
+        }
+       
         //install sqlite server
-        // 1. set up user id and pass
-        //2.  generate .env file for user id, pass and connection string
-        //3. Install sqlite to /data folder
-        //4. generate tables
-    }   
+        if (Initialize())
+        {
+            Console.WriteLine("Database initialized successfully at C:/HomeERP/data/database.db");
+        }
+        ValidateConnection();
+    }
+
+    public bool Initialize()
+    {
+        try
+        {
+            // Ensure the directory structure exists
+            if (!Directory.Exists(BASE_PATH))
+            {
+                Directory.CreateDirectory(BASE_PATH);
+            }
+
+            // Create the database and tables
+            using (var connection = new SqliteConnection(_connectionString))
+            {
+                connection.Open();
+
+                // Example table creation - modify according to your needs
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = @"
+                        CREATE TABLE IF NOT EXISTS Users (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            Username TEXT NOT NULL UNIQUE,
+                            CreatedAt TEXT NOT NULL DEFAULT (datetime('now'))
+                        );
+
+                        CREATE TABLE IF NOT EXISTS Settings (
+                            Key TEXT PRIMARY KEY,
+                            Value TEXT NOT NULL
+                        );";
+                    
+                    command.ExecuteNonQuery();
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Database initialization failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    public bool ValidateConnection()
+    {
+        try
+        {
+            using (var connection = new SqliteConnection(_connectionString))
+            {
+                connection.Open();
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT 1;";
+                    command.ExecuteScalar();
+                }
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }
